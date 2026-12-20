@@ -158,10 +158,34 @@
                 <div class="card-header">
                     <div><span class="section-kicker">Dataset</span><h2>Phân chia dữ liệu</h2></div>
                 </div>
-                <div class="split-list">
-                    <div><span>Training</span><strong>{{ summary.split.train }}</strong></div>
-                    <div><span>Validation</span><strong>{{ summary.split.validation }}</strong></div>
-                    <div><span>Testing</span><strong>{{ summary.split.test }}</strong></div>
+                {% set train_pct = ((summary.split.train / summary.total_samples * 100)|round(4)) %}
+                {% set validation_pct = ((summary.split.validation / summary.total_samples * 100)|round(4)) %}
+                {% set test_pct = (100 - train_pct - validation_pct) %}
+                <div class="split-total">
+                    <span>Tổng số mẫu</span>
+                    <strong>{{ "{:,}".format(summary.total_samples).replace(",", ".") }}</strong>
+                </div>
+                <div class="split-bar" aria-hidden="true">
+                    <span class="split-segment train" style="width: {{ "%.4f"|format(train_pct) }}%" title="Training: {{ summary.split.train }} mẫu ({{ "%.1f"|format(train_pct) }}%)"></span>
+                    <span class="split-segment validation" style="width: {{ "%.4f"|format(validation_pct) }}%" title="Validation: {{ summary.split.validation }} mẫu ({{ "%.1f"|format(validation_pct) }}%)"></span>
+                    <span class="split-segment test" style="width: {{ "%.4f"|format(test_pct) }}%" title="Testing: {{ summary.split.test }} mẫu ({{ "%.1f"|format(test_pct) }}%)"></span>
+                </div>
+                <div class="split-legend" role="list" aria-label="Chi tiết phân chia dữ liệu">
+                    <div class="split-legend-item" role="listitem">
+                        <span class="split-dot train" aria-hidden="true"></span>
+                        <span class="split-name">Training</span>
+                        <strong>{{ "{:,}".format(summary.split.train).replace(",", ".") }} <small>{{ "%.1f"|format(summary.split.train / summary.total_samples * 100) }}%</small></strong>
+                    </div>
+                    <div class="split-legend-item" role="listitem">
+                        <span class="split-dot validation" aria-hidden="true"></span>
+                        <span class="split-name">Validation</span>
+                        <strong>{{ "{:,}".format(summary.split.validation).replace(",", ".") }} <small>{{ "%.1f"|format(summary.split.validation / summary.total_samples * 100) }}%</small></strong>
+                    </div>
+                    <div class="split-legend-item" role="listitem">
+                        <span class="split-dot test" aria-hidden="true"></span>
+                        <span class="split-name">Testing</span>
+                        <strong>{{ "{:,}".format(summary.split.test).replace(",", ".") }} <small>{{ "%.1f"|format(summary.split.test / summary.total_samples * 100) }}%</small></strong>
+                    </div>
                 </div>
             </article>
         </section>

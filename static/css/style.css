@@ -150,10 +150,23 @@ body {
 .progress { height: 100%; border-radius: 999px; }
 .progress.mlp { background: var(--blue); }
 .progress.logistic { background: var(--teal); }
-.split-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.split-list div { min-height: 82px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 9px; background: #f7f9fc; }
-.split-list span { color: var(--muted); font-size: 11px; }
-.split-list strong { margin-top: 7px; color: var(--blue); font-size: 20px; }
+.split-total { display: flex; justify-content: space-between; align-items: baseline; margin: 1px 0 10px; }
+.split-total span { color: var(--muted); font-size: 12px; }
+.split-total strong { color: var(--text); font-size: 20px; }
+.split-bar { height: 14px; display: flex; overflow: hidden; margin: 0 0 16px; border-radius: 999px; background: #edf0f5; }
+.split-segment { height: 100%; transition: width .45s ease; }
+.split-segment.train { background: var(--blue); }
+.split-segment.validation { background: var(--teal); }
+.split-segment.test { background: #f2a541; }
+.split-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.split-legend-item { min-width: 0; display: grid; grid-template-columns: 9px minmax(0, 1fr); column-gap: 7px; align-items: center; }
+.split-dot { width: 8px; height: 8px; grid-row: span 2; border-radius: 50%; }
+.split-dot.train { background: var(--blue); }
+.split-dot.validation { background: var(--teal); }
+.split-dot.test { background: #f2a541; }
+.split-name { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.split-legend-item strong { min-width: 0; color: var(--text); font-size: 13px; white-space: nowrap; }
+.split-legend-item small { margin-left: 3px; color: var(--muted); font-size: 10px; font-weight: 500; }
 
 @media (max-width: 1100px) {
     .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -186,7 +199,7 @@ body {
     .layer { width: 68px; }
     .layer strong { font-size: 18px; }
     .arrow { align-self: center; font-size: 14px; }
-    .split-list { gap: 6px; }
+    .split-legend { grid-template-columns: 1fr; gap: 10px; }
 }
 
 .nav-item {

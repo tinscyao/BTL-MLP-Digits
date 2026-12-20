@@ -84,6 +84,19 @@
     }
 
     function overviewView() {
+        const split = summary.split;
+        const splitTotal = summary.total_samples;
+        const splitRows = [
+            { key: "train", label: "Training", count: split.train },
+            { key: "validation", label: "Validation", count: split.validation },
+            { key: "test", label: "Testing", count: split.test }
+        ];
+        splitRows.forEach((row) => {
+            row.width = Number((row.count / splitTotal * 100).toFixed(4));
+            row.percent = row.count / splitTotal * 100;
+        });
+        splitRows[2].width = 100 - splitRows[0].width - splitRows[1].width;
+
         content.innerHTML = `
             <section class="kpi-grid">
                 <article class="kpi-card accent"><div class="kpi-head"><span>MLP Test Accuracy</span><span class="kpi-icon">MLP</span></div><strong>${formatPercent(summary.mlp.test_accuracy).replace("%","")}<small>%</small></strong><p>Tập Test — ${summary.split.test} mẫu</p></article>
@@ -95,13 +108,31 @@
                 <article class="card project-card"><div class="card-header"><div><span class="section-kicker">Project</span><h2>Giới thiệu đề tài</h2></div></div><p class="lead">Xây dựng mạng nơ-ron đa lớp để nhận dạng chữ số viết tay.</p><dl class="data-list"><div><dt>Bộ dữ liệu</dt><dd>${summary.dataset}</dd></div><div><dt>Kích thước ảnh</dt><dd>${summary.image_size}</dd></div><div><dt>Đặc trưng đầu vào</dt><dd>${summary.input_features}</dd></div><div><dt>Số lớp</dt><dd>${summary.num_classes}</dd></div></dl></article>
                 <article class="card architecture-card"><div class="card-header"><div><span class="section-kicker">Architecture</span><h2>Kiến trúc MLP</h2></div><span class="pill">Feed-forward</span></div><div class="architecture">${summary.mlp.architecture.map((value, index) => `<div class="layer"><strong>${value}</strong><span>${index === 0 ? "Input" : index === summary.mlp.architecture.length - 1 ? "Output" : "Hidden"}</span></div>${index < summary.mlp.architecture.length - 1 ? '<div class="arrow">→</div>' : ""}`).join("")}</div><div class="config-grid"><div><span>Activation</span><strong>${summary.mlp.activation}</strong></div><div><span>Optimizer</span><strong>${summary.mlp.optimizer}</strong></div><div><span>Learning rate</span><strong>${summary.mlp.learning_rate}</strong></div><div><span>Batch size</span><strong>${summary.mlp.batch_size}</strong></div><div><span>Best epoch</span><strong>${summary.mlp.best_epoch}</strong></div></div></article>
                 <article class="card comparison-card"><div class="card-header"><div><span class="section-kicker">Test set</span><h2>So sánh mô hình</h2></div></div>${comparisonResults().map((row) => `<div class="comparison-row"><div class="model-line"><span><b>${row.model}</b> Test Accuracy</span><strong>${formatPercent(row.accuracy)}</strong></div><div class="progress-track"><div class="progress ${row.model === "MLP" ? "mlp" : "logistic"}" style="width:${row.accuracy * 100}%"></div></div></div>`).join("")}</article>
-                <article class="card split-card"><div class="card-header"><div><span class="section-kicker">Dataset</span><h2>Phân chia dữ liệu</h2></div></div><div class="split-list"><div><span>Training</span><strong>${summary.split.train}</strong></div><div><span>Validation</span><strong>${summary.split.validation}</strong></div><div><span>Testing</span><strong>${summary.split.test}</strong></div></div></article>
+                <article class="card split-card">
+                    <div class="card-header"><div><span class="section-kicker">Dataset</span><h2>Phân chia dữ liệu</h2></div></div>
+                    <div class="split-total"><span>Tổng số mẫu</span><strong>${splitTotal.toLocaleString("vi-VN")}</strong></div>
+                    <div class="split-bar" aria-hidden="true">${splitRows.map((row) => `<span class="split-segment ${row.key}" style="width:${row.width.toFixed(4)}%" title="${row.label}: ${row.count.toLocaleString("vi-VN")} mẫu (${row.percent.toFixed(1)}%)"></span>`).join("")}</div>
+                    <div class="split-legend" role="list" aria-label="Chi tiết phân chia dữ liệu">
+                        ${splitRows.map((row) => `<div class="split-legend-item" role="listitem"><span class="split-dot ${row.key}" aria-hidden="true"></span><span class="split-name">${row.label}</span><strong>${row.count.toLocaleString("vi-VN")} <small>${row.percent.toFixed(1)}%</small></strong></div>`).join("")}
+                    </div>
+                </article>
             </section>`;
     }
 
     function datasetView() {
         const splitTotal = summary.split.train + summary.split.validation + summary.split.test;
         const splitMatches = splitTotal === summary.total_samples;
+        const splitRows = [
+            { key: "train", label: "Training", count: summary.split.train },
+            { key: "validation", label: "Validation", count: summary.split.validation },
+            { key: "test", label: "Testing", count: summary.split.test }
+        ];
+        splitRows.forEach((row) => {
+            row.width = Number((row.count / splitTotal * 100).toFixed(4));
+            row.percent = row.count / splitTotal * 100;
+        });
+        splitRows[2].width = 100 - splitRows[0].width - splitRows[1].width;
+
         content.innerHTML = `
             <section class="kpi-grid">
                 <article class="kpi-card accent"><div class="kpi-head"><span>Tổng số mẫu</span><span class="kpi-icon">DS</span></div><strong>${summary.total_samples}</strong><p>${summary.dataset}</p></article>
@@ -112,7 +143,11 @@
             <section class="content-grid">
                 <article class="card">
                     <div class="card-header"><div><span class="section-kicker">Distribution</span><h2>Phân chia dữ liệu</h2></div><span class="pill ${splitMatches ? "status-ok" : "status-warning"}">${splitMatches ? "Khớp tổng mẫu" : "Không khớp"}</span></div>
-                    <div class="split-list"><div><span>Training</span><strong>${summary.split.train}</strong></div><div><span>Validation</span><strong>${summary.split.validation}</strong></div><div><span>Testing</span><strong>${summary.split.test}</strong></div></div>
+                    <div class="split-total"><span>Tổng số mẫu</span><strong>${splitTotal.toLocaleString("vi-VN")}</strong></div>
+                    <div class="split-bar" aria-hidden="true">${splitRows.map((row) => `<span class="split-segment ${row.key}" style="width:${row.width.toFixed(4)}%" title="${row.label}: ${row.count.toLocaleString("vi-VN")} mẫu (${row.percent.toFixed(1)}%)"></span>`).join("")}</div>
+                    <div class="split-legend" role="list" aria-label="Chi tiết phân chia dữ liệu">
+                        ${splitRows.map((row) => `<div class="split-legend-item" role="listitem"><span class="split-dot ${row.key}" aria-hidden="true"></span><span class="split-name">${row.label}</span><strong>${row.count.toLocaleString("vi-VN")} <small>${row.percent.toFixed(1)}%</small></strong></div>`).join("")}
+                    </div>
                     <p class="muted-copy">Tổng tập: ${splitTotal} mẫu ${splitMatches ? "= summary.json" : `khác summary.json (${summary.total_samples} mẫu)`}.</p>
                 </article>
                 <article class="card">
