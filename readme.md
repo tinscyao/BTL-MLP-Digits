@@ -1,160 +1,433 @@
-# Nhận dạng chữ số viết tay bằng MLP
+# DIGIT MLP --- Nhận dạng chữ số viết tay bằng mạng nơ-ron đa lớp
 
-Dự án học tập xây dựng mô hình nhận dạng chữ số viết tay từ 0 đến 9 bằng **Multilayer Perceptron (MLP)**, đồng thời cung cấp dashboard Flask để xem kết quả thí nghiệm, so sánh mô hình và thử dự đoán ảnh.
+> **Bài tập lớn môn Học máy (Machine Learning)**\
+> Xây dựng ứng dụng web nhận dạng chữ số viết tay từ ảnh bằng
+> **Multilayer Perceptron (MLP)** và so sánh với **Logistic
+> Regression**.
 
-> Ứng dụng sử dụng các mô hình và báo cáo đã lưu trong thư mục [artifacts](artifacts/). Khởi chạy web app không huấn luyện lại mô hình.
+## 1. Giới thiệu
 
-## Nội dung
+DIGIT MLP là ứng dụng web minh họa quy trình xây dựng và sử dụng mô hình
+học máy để phân loại chữ số viết tay từ `0` đến `9`.
 
-- [Tính năng](#tính-năng)
-- [Công nghệ sử dụng](#công-nghệ-sử-dụng)
-- [Kết quả](#kết-quả)
-- [Cấu trúc dự án](#cấu-trúc-dự-án)
-- [Cài đặt và chạy ứng dụng](#cài-đặt-và-chạy-ứng-dụng)
-- [Chạy notebook](#chạy-notebook)
-- [API](#api)
-- [Lưu ý](#lưu-ý)
+Dự án sử dụng bộ dữ liệu `Digits` của Scikit-learn
+(`sklearn.datasets.load_digits`), gồm 1.797 ảnh grayscale kích thước 8 ×
+8 pixel. Mỗi ảnh được biểu diễn bằng 64 đặc trưng đầu vào.
 
-## Tính năng
+Ứng dụng không chỉ thực hiện dự đoán mà còn cung cấp dashboard để quan
+sát dữ liệu, cấu hình mô hình, kết quả đánh giá và các bước suy luận của
+MLP.
 
-- Dashboard tổng quan dữ liệu, kết quả và các thí nghiệm.
-- So sánh MLP với Logistic Regression; xem confusion matrix và classification report.
-- Khảo sát ảnh dự đoán sai trên tập test.
-- Tải lên ảnh PNG/JPG/JPEG để nhận dạng chữ số.
-- Trực quan hóa quá trình dự đoán: tiền xử lý ảnh, xác suất 10 lớp, logits và activation của tầng ẩn.
-- Notebook thực hiện khám phá dữ liệu, huấn luyện, đánh giá và lưu các artifacts phục vụ ứng dụng.
+### Mục tiêu
 
-## Công nghệ sử dụng
+-   Tìm hiểu quy trình xây dựng mô hình phân loại ảnh.
+-   Thực hành tiền xử lý dữ liệu và biểu diễn ảnh thành vector đặc
+    trưng.
+-   Xây dựng mạng nơ-ron đa lớp bằng PyTorch.
+-   So sánh MLP với Logistic Regression.
+-   Đánh giá bằng Accuracy, Precision, Recall, F1-score và Confusion
+    Matrix.
+-   Trực quan hóa quá trình inference để giải thích cách mô hình đưa ra
+    dự đoán.
 
-- Python, Flask
-- PyTorch, scikit-learn, NumPy, Pillow, joblib
-- HTML, CSS và JavaScript thuần
-- Jupyter Notebook, pandas, matplotlib và seaborn cho phân tích/thí nghiệm
+## 2. Công nghệ
 
-## Dữ liệu và mô hình
+  -----------------------------------------------------------------------
+  Thành phần              Công nghệ               Vai trò
+  ----------------------- ----------------------- -----------------------
+  Ngôn ngữ                Python                  Xử lý dữ liệu, huấn
+                                                  luyện và suy luận
 
-Dự án sử dụng bộ dữ liệu `sklearn.datasets.load_digits`, gồm 1.797 ảnh grayscale kích thước 8×8, tương ứng 64 đầu vào và 10 lớp chữ số. Dữ liệu được chia stratified thành 1.077 mẫu train, 360 mẫu validation và 360 mẫu test; các đặc trưng được chuẩn hóa từ khoảng pixel 0–16 về khoảng 0–1 khi huấn luyện.
+  Backend                 Flask                   Máy chủ web và API
 
-MLP được lưu có kiến trúc **64 → 128 → 10**, dùng ReLU ở tầng ẩn và SGD. Mô hình đối chiếu là Logistic Regression.
+  Deep Learning           PyTorch                 Xây dựng, nạp và chạy
+                                                  MLP
 
-## Kết quả
+  Machine Learning        Scikit-learn            Dataset, Logistic
+                                                  Regression và đánh giá
 
-Kết quả test được ghi trong artifacts hiện có của dự án:
+  Tính toán               NumPy                   Xử lý dữ liệu số
 
-| Mô hình | Accuracy | Macro-F1 |
-|---|---:|---:|
-| MLP | 96,11% | 0,9608 |
-| Logistic Regression | 95,56% | 0,9546 |
+  Xử lý ảnh               Pillow                  Đọc và tiền xử lý ảnh
 
-Đây là kết quả trên lần chia tập test hiện tại của `load_digits`, không phải cam kết hiệu năng trên mọi ảnh chữ viết tay. Các bảng khảo sát số neuron và learning rate được lưu trong thư mục [artifacts](artifacts/); kết quả validation trong các thí nghiệm này không nên nhầm với kết quả test ở bảng trên.
+  Frontend                HTML, CSS, JavaScript   Giao diện dashboard
 
-## Cấu trúc dự án
+  Lưu mô hình             PyTorch, Joblib         Lưu và nạp mô hình đã
+                                                  huấn luyện
+  -----------------------------------------------------------------------
 
-```text
-.
-├── app.py                                  # Flask app và API nhận dạng
-├── BTL_MLP_Handwritten_Digit_Recognition.ipynb  # Phân tích, huấn luyện, đánh giá
-├── requirements.txt                        # Các thư viện Python nền tảng
-├── artifacts/                              # Model, báo cáo và kết quả thí nghiệm
+## 3. Bộ dữ liệu
+
+Nguồn dữ liệu: `sklearn.datasets.load_digits`.
+
+  Thuộc tính             Giá trị
+  ---------------- -------------
+  Tổng số mẫu              1.797
+  Kích thước ảnh     8 × 8 pixel
+  Số đặc trưng                64
+  Số lớp               10 (0--9)
+  Training                 1.077
+  Validation                 360
+  Test                       360
+
+Ảnh là ảnh grayscale; giá trị pixel trong dataset nằm trong khoảng
+0--16.
+
+Tài liệu: - [Scikit-learn ---
+load_digits](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html) -
+[UCI --- Optical Recognition of Handwritten
+Digits](https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits)
+
+**Lưu ý:** Ảnh người dùng tải lên có thể khác dữ liệu huấn luyện về độ
+dày nét, vị trí, kích thước và phong cách viết. Việc tiền xử lý và sự
+khác biệt phân phối dữ liệu có thể ảnh hưởng đến kết quả.
+
+## 4. Kiến trúc mô hình
+
+### 4.1. Multilayer Perceptron
+
+``` text
+Input Layer          Hidden Layer          Output Layer
+  64 features  ───►   128 neurons   ───►    10 classes
+                         ReLU
+```
+
+  Thành phần      Cấu hình
+  --------------- --------------
+  Input           64 đặc trưng
+  Hidden layer    128 neuron
+  Activation      ReLU
+  Output          10 neuron
+  Optimizer       SGD
+  Learning rate   0.1
+  Batch size      32
+  Best epoch      96
+
+Phép biến đổi tại lớp tuyến tính:
+
+\[ z = Wx + b \]
+
+Hàm kích hoạt ReLU:
+
+\[ a = `\operatorname{ReLU}`{=tex}(z) = `\max`{=tex}(0,z) \]
+
+Softmax chuyển logits thành phân phối xác suất:
+
+\[ P(y=i)=`\frac{e^{z_i}}{\sum_{j=0}^{9}e^{z_j}}`{=tex} \]
+
+Lớp dự đoán:
+
+\[ `\hat{y}`{=tex}=`\operatorname{argmax}`{=tex}\_{i}P(y=i) \]
+
+### 4.2. Logistic Regression
+
+Logistic Regression được dùng làm mô hình đối chứng để so sánh hiệu quả
+phân loại với MLP.
+
+## 5. Kết quả đánh giá
+
+Theo `artifacts/summary.json`, kết quả test được lưu như sau:
+
+  Chỉ số                   MLP   Logistic Regression
+  --------------- ------------ ---------------------
+  Test Accuracy     **96,11%**                95,56%
+  Macro-F1          **0,9608**                0,9546
+
+Trong lần thực nghiệm được lưu, MLP có Accuracy và Macro-F1 cao hơn
+Logistic Regression.
+
+-   **Accuracy:** Tỷ lệ dự đoán đúng trên tổng số mẫu.
+-   **Precision:** Tỷ lệ dự đoán đúng trong số mẫu được dự đoán thuộc
+    một lớp.
+-   **Recall:** Tỷ lệ mẫu của một lớp được nhận diện đúng.
+-   **F1-score:** Trung bình điều hòa giữa Precision và Recall.
+-   **Confusion Matrix:** Ma trận thể hiện số lượng mẫu theo nhãn thật
+    và nhãn dự đoán.
+
+Kết quả có thể thay đổi khi huấn luyện lại, tùy cách chia dữ liệu,
+random seed và cấu hình thực nghiệm.
+
+## 6. Chức năng ứng dụng
+
+### Tổng quan (Overview)
+
+-   Giới thiệu đề tài và bộ dữ liệu.
+-   Hiển thị chỉ số tổng quan.
+-   Trình bày kiến trúc MLP.
+-   So sánh Accuracy của MLP và Logistic Regression.
+-   Hiển thị phân chia dữ liệu.
+
+### Dữ liệu (Dataset)
+
+Khu vực quan sát và tìm hiểu bộ dữ liệu chữ số viết tay theo nội dung
+được triển khai trong dashboard.
+
+### Khảo sát Neuron
+
+Trình bày các phân tích và thí nghiệm liên quan đến neuron dựa trên dữ
+liệu thực nghiệm đã lưu.
+
+### Learning Rate
+
+Hiển thị kết quả thí nghiệm với các giá trị learning rate khác nhau.
+
+### So sánh mô hình
+
+So sánh MLP và Logistic Regression dựa trên các chỉ số đánh giá.
+
+### Confusion Matrix
+
+-   Hiển thị ma trận nhầm lẫn.
+-   Phân tích các cặp chữ số dễ bị nhầm.
+-   Trình bày Precision, Recall và F1-score theo lớp.
+-   Có thể hiển thị ảnh dự đoán sai nếu có dữ liệu test index và ảnh
+    tương ứng được khôi phục chính xác.
+
+### Nhận dạng chữ số (Recognition)
+
+-   Tải ảnh PNG, JPG hoặc JPEG.
+-   Tiền xử lý ảnh.
+-   Dự đoán bằng mô hình MLP đã lưu.
+-   Hiển thị chữ số dự đoán, xác suất các lớp và thời gian xử lý.
+-   Trực quan hóa các bước inference: ảnh đầu vào, preprocessing, vector
+    đặc trưng, hidden layer, output layer và kết quả cuối cùng.
+
+### Thông tin mô hình
+
+Cung cấp thông tin về kiến trúc và cấu hình mô hình.
+
+## 7. Cấu trúc thư mục
+
+Cấu trúc tham khảo theo các file hiện có trong dự án; tên hoặc vị trí
+file có thể khác tùy phiên bản workspace.
+
+``` text
+BTL_MLP_Digits/
+│
+├── app.py
+├── templates/
+│   └── index.html
+├── static/
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       ├── dashboard-data.js
+│       └── dashboard.js
+├── artifacts/
 │   ├── mlp_model.pth
 │   ├── logistic_model.joblib
 │   ├── summary.json
 │   ├── classification_reports.json
-│   ├── confusion_matrix_*.csv
-│   └── *_experiments.csv, *_analysis.csv, final_results.csv
-├── static/
-│   ├── css/                                # style.css, dashboard.css
-│   ├── js/                                 # dashboard.js, dashboard-data.js
-│   └── report/
-└── templates/
-    ├── index.html                          # Dashboard ứng dụng
-    └── dashboard.html
+│   ├── confusion_matrix_mlp.csv
+│   ├── confusion_matrix_logistic.csv
+│   ├── learning_rate_experiments.csv
+│   ├── neuron_analysis.csv
+│   └── neuron_experiments.csv
+├── README.md
+└── requirements.txt
 ```
 
-Một số artifacts cần thiết: `mlp_model.pth`, `logistic_model.joblib`, `summary.json`, `classification_reports.json` và hai tệp confusion matrix. Giữ nguyên thư mục `artifacts/` khi chạy ứng dụng.
+  File                            Vai trò
+  ------------------------------- ---------------------------------------------------------
+  `app.py`                        Khởi tạo Flask, nạp MLP, tiền xử lý ảnh và cung cấp API
+  `templates/index.html`          HTML template
+  `static/css/style.css`          Giao diện
+  `static/js/dashboard.js`        Điều hướng và render dashboard
+  `static/js/dashboard-data.js`   Dữ liệu/phần hỗ trợ dashboard
+  `mlp_model.pth`                 Checkpoint mô hình MLP
+  `logistic_model.joblib`         Mô hình Logistic Regression
+  `summary.json`                  Kết quả tổng hợp
+  `classification_reports.json`   Báo cáo phân loại
+  Các file CSV                    Confusion Matrix và dữ liệu thực nghiệm
 
-`templates/dashboard.html` và `static/css/dashboard.css` cũng có trong repository, nhưng route hiện tại của Flask render `templates/index.html`.
+Không xóa thư mục `artifacts/` khi chạy ứng dụng. Đây là các file cần
+thiết để nạp mô hình và hiển thị kết quả đã lưu.
 
-## Cài đặt và chạy ứng dụng
+## 8. Cài đặt
 
-### Yêu cầu
+### 8.1. Yêu cầu
 
-- Python 3.10 trở lên (khuyến nghị; chọn phiên bản tương thích với PyTorch trên máy).
-- Git nếu muốn clone repository.
+-   Windows 10/11, Linux hoặc macOS.
+-   Python 3.10 trở lên, tương thích với phiên bản PyTorch được cài.
+-   Visual Studio Code (khuyến nghị).
+-   Kết nối Internet khi cài thư viện.
 
-### 1. Tải mã nguồn
+### 8.2. Lấy mã nguồn
 
-```bash
-git clone <URL-repository>
+``` bash
+git clone <REPOSITORY_URL>
 cd BTL_MLP_Digits
 ```
 
-Thay `<URL-repository>` bằng URL repository GitHub sau khi bạn tạo repository.
+Hoặc tải mã nguồn về máy, giải nén và mở thư mục dự án trong VS Code.
 
-### 2. Tạo môi trường ảo
+### 8.3. Tạo môi trường ảo
 
-**Windows PowerShell:**
+Windows PowerShell:
 
-```powershell
-py -m venv .venv
+``` powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Nếu PowerShell chặn kích hoạt môi trường, có thể cho phép script trong phiên hiện tại:
+Nếu PowerShell chặn script trong phiên hiện tại:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+``` powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-**macOS/Linux:**
+macOS/Linux:
 
-```bash
-python3 -m venv .venv
+``` bash
 source .venv/bin/activate
 ```
 
-### 3. Cài thư viện
+### 8.4. Cài thư viện
 
-```bash
+``` bash
 python -m pip install --upgrade pip
-pip install -r requirements.txt
-pip install torch Pillow
+python -m pip install flask numpy torch scikit-learn pillow joblib
 ```
 
-`requirements.txt` hiện chứa các thư viện phân tích dữ liệu và Flask nhưng chưa khai báo PyTorch hoặc Pillow; hai thư viện này cần thiết để chạy `app.py`. Nếu cần CUDA/GPU, hãy chọn lệnh cài PyTorch phù hợp với hệ điều hành và phiên bản CUDA từ [trang cài đặt chính thức của PyTorch](https://pytorch.org/get-started/locally/). CPU là đủ để chạy ứng dụng mẫu.
+Nếu repository có `requirements.txt` đã được cập nhật đầy đủ:
 
-### 4. Khởi chạy
+``` bash
+python -m pip install -r requirements.txt
+```
 
-Từ thư mục gốc của dự án, chạy:
+**PyTorch:** Nếu cần CUDA/GPU, hãy chọn lệnh cài đặt phù hợp với hệ điều
+hành và phiên bản CUDA tại [trang cài đặt
+PyTorch](https://pytorch.org/get-started/locally/). Bản CPU thường đủ
+cho chức năng suy luận cơ bản.
 
-```bash
+### 8.5. Kiểm tra môi trường
+
+``` bash
+python -c "import flask, numpy, torch, sklearn, PIL, joblib; print('Environment OK')"
+```
+
+Nếu hiển thị `Environment OK`, các thư viện chính đã import thành công.
+
+## 9. Chạy ứng dụng
+
+Mở terminal tại thư mục gốc dự án, kích hoạt môi trường ảo rồi chạy:
+
+``` bash
 python app.py
 ```
 
-Mở [http://127.0.0.1:5000](http://127.0.0.1:5000) trên trình duyệt. Ứng dụng hiện cấu hình chạy development trên máy cục bộ với Flask debug mode.
+Mở trình duyệt:
 
-## Chạy notebook
-
-Mở [BTL_MLP_Handwritten_Digit_Recognition.ipynb](BTL_MLP_Handwritten_Digit_Recognition.ipynb) bằng Jupyter hoặc VS Code Notebook, chọn kernel từ môi trường Python đã tạo, sau đó chạy các cell theo thứ tự. Notebook cần các dependencies trong `requirements.txt`, cùng PyTorch và seaborn; có thể cài bổ sung bằng:
-
-```bash
-pip install torch seaborn jupyter
+``` text
+http://127.0.0.1:5000
 ```
 
-Một số cell xuất kết quả được viết cho Google Colab. Khi chạy ngoài Colab, có thể cần sửa phần lưu/tải artifacts theo đường dẫn trên máy. Notebook dùng bộ dữ liệu `load_digits` của scikit-learn nên không cần tải riêng tập dữ liệu.
+Dừng server bằng `Ctrl + C`.
 
-## API
+### Kiểm tra chức năng nhận dạng
 
-- `GET /` — hiển thị dashboard.
-- `GET /recognition` — hiển thị cùng dashboard nhận dạng.
-- `GET /api/misclassified` — trả về thống kê và ví dụ dự đoán sai từ tập test đã lưu.
-- `POST /api/predict` — nhận ảnh và trả về dự đoán cùng dữ liệu trực quan hóa.
+1.  Mở trang **Nhận dạng chữ số**.
+2.  Chọn ảnh PNG, JPG hoặc JPEG.
+3.  Nhấn **Dự đoán**.
+4.  Quan sát nhãn dự đoán, xác suất và thời gian xử lý.
+5.  Mở **Xem quy trình nhận dạng** để theo dõi các bước inference nếu
+    chức năng này có trong phiên bản đang chạy.
 
-Với `/api/predict`, gửi `multipart/form-data` có trường `image`. Định dạng được chấp nhận: PNG, JPG hoặc JPEG; dung lượng tối đa 10 MB.
+## 10. Quy trình inference tổng quát
 
-## Lưu ý
+``` text
+Ảnh người dùng tải lên
+          │
+          ▼
+        Đọc ảnh
+          │
+          ▼
+   Chuyển sang Grayscale
+          │
+          ▼
+  Xác định vùng chữ số
+          │
+          ▼
+    Crop và căn giữa
+          │
+          ▼
+       Resize 8×8
+          │
+          ▼
+  Đảo màu / chuẩn hóa pixel
+          │
+          ▼
+  Flatten thành vector 64
+          │
+          ▼
+    Linear: 64 → 128
+          │
+          ▼
+          ReLU
+          │
+          ▼
+    Linear: 128 → 10
+          │
+          ▼
+        Softmax
+          │
+          ▼
+ Argmax — chọn lớp xác suất cao nhất
+          │
+          ▼
+      Kết quả dự đoán
+```
 
-- Ảnh tải lên được chuyển grayscale, crop vùng nét, căn giữa, resize về 8×8 và chuẩn hóa trước khi đưa vào mô hình. Tiền xử lý này được thiết kế để tương thích với dữ liệu 8×8 của `load_digits`; kết quả có thể giảm với ảnh chụp, nền phức tạp hoặc chữ số không rõ.
-- Ứng dụng cần artifacts có sẵn; nếu thiếu model hoặc báo cáo, một số trang/API sẽ không hoạt động.
-- Flask debug mode chỉ dành cho phát triển cục bộ. Không dùng cấu hình hiện tại như một máy chủ production công khai.
+Sơ đồ mô tả pipeline tổng quát. Chi tiết tiền xử lý cần được đối chiếu
+với implementation trong `app.py` và mã nguồn huấn luyện để bảo đảm đúng
+với phiên bản đang sử dụng.
+
+## 11. Lưu ý và giới hạn
+
+1.  **Độ phân giải:** Mô hình được xây dựng với ảnh 8 × 8; khi resize
+    ảnh thực tế, một số chi tiết có thể bị mất.
+2.  **Phong cách chữ viết:** Mô hình có thể nhầm lẫn với kiểu viết khác
+    các mẫu trong tập huấn luyện.
+3.  **Softmax:** Xác suất đầu ra thể hiện mức độ ưu tiên tương đối giữa
+    các lớp, không mặc nhiên là độ tin cậy đã được hiệu chuẩn.
+4.  **Tiền xử lý:** Crop, căn giữa, đảo màu và chuẩn hóa ảnh ảnh hưởng
+    trực tiếp đến dự đoán.
+5.  **Tái lập:** Muốn tái lập chính xác kết quả cần có mã nguồn huấn
+    luyện, random seed, cách chia dữ liệu, cấu hình và đúng artifacts.
+6.  **Artifacts:** Không thay thế hoặc xóa checkpoint và file kết quả
+    nếu chưa sao lưu.
+7.  **Phiên bản thư viện:** Khác biệt phiên bản có thể ảnh hưởng đến
+    việc nạp checkpoint hoặc tái lập thực nghiệm.
+
+## 12. Hướng phát triển
+
+-   Bổ sung dữ liệu huấn luyện đa dạng hơn.
+-   Thử nghiệm augmentation phù hợp với chữ số viết tay.
+-   Cải thiện pipeline tiền xử lý ảnh tải lên.
+-   Phân tích các trường hợp dự đoán sai.
+-   So sánh MLP với CNN.
+-   Thử nghiệm optimizer, learning rate và kiến trúc khác.
+-   Đánh giá khả năng tổng quát hóa trên dữ liệu ngoài tập huấn luyện.
+-   Mở rộng trực quan hóa activation và trọng số của mạng.
+
+## 13. Tài liệu tham khảo
+
+-   [Scikit-learn ---
+    load_digits](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html)
+-   [Scikit-learn --- Model
+    evaluation](https://scikit-learn.org/stable/modules/model_evaluation.html)
+-   [PyTorch Documentation](https://pytorch.org/docs/stable/index.html)
+-   [Flask Documentation](https://flask.palletsprojects.com/)
+-   [NumPy Documentation](https://numpy.org/doc/)
+-   [Pillow Documentation](https://pillow.readthedocs.io/)
+
+## 14. Thông tin dự án
+
+-   **Tên dự án:** DIGIT MLP --- Handwritten Digit Recognition
+-   **Học phần:** Học máy (Machine Learning)
+-   **Chủ đề:** Phân loại chữ số viết tay bằng mạng nơ-ron đa lớp
+-   **Phiên bản tài liệu:** 1.0
+
+> Khi cập nhật mã nguồn, hãy đồng bộ lại hướng dẫn và danh sách file để
+> README luôn phản ánh đúng phiên bản dự án.
