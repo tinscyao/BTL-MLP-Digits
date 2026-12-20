@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng đánh giá — DIGIT MLP</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+<main class="dashboard-page">
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">MACHINE LEARNING ANALYTICS</p>
+            <h1>Tổng quan mô hình</h1>
+            <p class="subtitle">Hệ thống nhận diện chữ số viết tay sử dụng mạng nơ-ron đa tầng MLP</p>
+        </div>
+        <a class="back-button" href="{{ url_for('dashboard') }}">← Về tổng quan</a>
+    </header>
+
+    <section class="section">
+        <h2>Kết quả đánh giá trên tập Test</h2>
+        <div class="metric-grid">
+            <article class="metric-card primary"><span>MLP · Test Accuracy</span><strong>{{ "%.2f"|format(mlp_accuracy) }}%</strong><small>Mạng nơ-ron đa tầng</small></article>
+            <article class="metric-card"><span>MLP · Macro-F1</span><strong>{{ "%.4f"|format(mlp_f1) }}</strong><small>Trung bình F1 của 10 lớp</small></article>
+            <article class="metric-card"><span>Logistic Regression · Accuracy</span><strong>{{ "%.2f"|format(logistic_accuracy) }}%</strong><small>Mô hình cơ sở</small></article>
+            <article class="metric-card"><span>Logistic Regression · Macro-F1</span><strong>{{ "%.4f"|format(logistic_f1) }}</strong><small>Trung bình F1 của 10 lớp</small></article>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>So sánh Test Accuracy</h2>
+        <div class="comparison-card">
+            <div class="comparison-row">
+                <div class="comparison-heading"><span>MLP</span><strong>{{ "%.2f"|format(mlp_accuracy) }}%</strong></div>
+                <div class="progress-track"><div class="progress mlp-bar" style="width: {{ mlp_accuracy }}%"></div></div>
+            </div>
+            <div class="comparison-row">
+                <div class="comparison-heading"><span>Logistic Regression</span><strong>{{ "%.2f"|format(logistic_accuracy) }}%</strong></div>
+                <div class="progress-track"><div class="progress logistic-bar" style="width: {{ logistic_accuracy }}%"></div></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Thông tin bộ dữ liệu</h2>
+        <div class="info-grid">
+            <div class="info-card"><span>Tổng số mẫu</span><strong>{{ summary.total_samples }}</strong></div>
+            <div class="info-card"><span>Kích thước ảnh</span><strong>{{ summary.image_size }}</strong></div>
+            <div class="info-card"><span>Đặc trưng đầu vào</span><strong>{{ summary.input_features }}</strong></div>
+            <div class="info-card"><span>Số lớp</span><strong>{{ summary.num_classes }}</strong></div>
+        </div>
+        <div class="split-card">
+            <h3>Phân chia dữ liệu</h3>
+            <div class="split-row"><span>Training</span><strong>{{ summary.split.train }}</strong></div>
+            <div class="split-row"><span>Validation</span><strong>{{ summary.split.validation }}</strong></div>
+            <div class="split-row"><span>Testing</span><strong>{{ summary.split.test }}</strong></div>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Cấu trúc mạng MLP</h2>
+        <div class="architecture">
+            {% for number in mlp.architecture %}
+                <div class="layer"><strong>{{ number }}</strong><span>{% if loop.first %}Input{% elif loop.last %}Output{% else %}Hidden{% endif %}</span></div>
+                {% if not loop.last %}<div class="arrow">→</div>{% endif %}
+            {% endfor %}
+        </div>
+        <div class="config-grid">
+            <div class="config-item"><span>Activation</span><strong>{{ mlp.activation }}</strong></div>
+            <div class="config-item"><span>Optimizer</span><strong>{{ mlp.optimizer }}</strong></div>
+            <div class="config-item"><span>Learning rate</span><strong>{{ mlp.learning_rate }}</strong></div>
+            <div class="config-item"><span>Batch size</span><strong>{{ mlp.batch_size }}</strong></div>
+            <div class="config-item"><span>Best epoch</span><strong>{{ mlp.best_epoch }}</strong></div>
+        </div>
+    </section>
+
+    <footer>Handwritten Digit Recognition using MLP</footer>
+</main>
+</body>
+</html>
+

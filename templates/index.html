@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tổng quan — DIGIT MLP</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 2 4.5 6.2v8.6L12 19l7.5-4.2V6.2L12 2Zm0 2.3 5.2 2.9-5.2 2.9-5.2-2.9L12 4.3ZM6.5 8.7l4.5 2.5v5.2l-4.5-2.5V8.7Zm11 5.2-4.5 2.5v-5.2l4.5-2.5v5.2Z"/></svg>
+            </div>
+            <div>
+                <strong>DIGIT MLP</strong>
+                <span>Handwritten Digit Recognition</span>
+            </div>
+        </div>
+
+        <nav class="nav" aria-label="Điều hướng chính">
+            <p class="nav-label">Analytics</p>
+            <button class="nav-item active" type="button" data-view="overview" aria-current="page">
+                <svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm8 0h8v-9h-8v9Zm0-16v5h8V4h-8Z"/></svg>
+                <span>Tổng quan</span>
+            </button>
+            <button class="nav-item" type="button" data-view="dataset">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4V6Zm2 2v8h12V8H6Zm2 2h3v4H8v-4Zm5 0h3v1h-3v-1Zm0 2h3v1h-3v-1Z"/></svg>
+                <span>Dữ liệu</span>
+            </button>
+            <button class="nav-item" type="button" data-view="neurons">
+                <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5V3Zm2 2v14h10V5H7Zm2 3h6v2H9V8Zm0 4h6v2H9v-2Z"/></svg>
+                <span>Khảo sát Neuron</span>
+            </button>
+            <button class="nav-item" type="button" data-view="learning-rate">
+                <svg viewBox="0 0 24 24"><path d="M4 19V5h2v12h14v2H4Zm4-3-2-2 5-5 4 4 5-6 1.5 1.2-6.5 7.8-4-4L8 16Z"/></svg>
+                <span>Learning Rate</span>
+            </button>
+            <button class="nav-item" type="button" data-view="comparison">
+                <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z"/></svg>
+                <span>So sánh mô hình</span>
+            </button>
+            <button class="nav-item" type="button" data-view="confusion">
+                <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3V3Zm2 2v14h14V5H5Zm2 2h3v3H7V7Zm5 0h3v3h-3V7Zm5 0h0v3h-0v-3ZM7 12h3v3H7v-3Zm5 0h3v3h-3v-3Zm5 0h0v3h-0v-3ZM7 17h3v0H7v0Zm5 0h3v0h-3v0Zm5 0h0v0h-0v0Z"/></svg>
+                <span>Confusion Matrix</span>
+            </button>
+
+            <p class="nav-label">Application</p>
+            <button class="nav-item" type="button" data-view="recognition">
+                <svg viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4h2V5h4V3Zm6 0h4a2 2 0 0 1 2 2v4h-2V5h-4V3ZM3 15h2v4h4v2H5a2 2 0 0 1-2-2v-4Zm18 0v4a2 2 0 0 1-2 2h-4v-2h4v-4h2ZM7 7h10v10H7V7Zm2 2v6h6V9H9Z"/></svg>
+                <span>Nhận dạng chữ số</span>
+            </button>
+            <button class="nav-item" type="button" data-view="model">
+                <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>
+                <span>Thông tin mô hình</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span>Project</span>
+            <strong>ML Digits <b>v1.0</b></strong>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="top-header">
+            <button class="menu-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z"/></svg>
+            </button>
+            <div>
+                <div class="breadcrumb"><span>AI Analytics</span><b>/</b><strong id="breadcrumb-current">Tổng quan</strong></div>
+                <h1 id="page-title">Model Overview</h1>
+                <p id="page-description">Tổng quan dữ liệu, kiến trúc và hiệu suất mô hình MLP.</p>
+            </div>
+        </header>
+
+        <div id="view-content" aria-live="polite"></div>
+    </main>
+</div>
+
+<template id="overview-template">
+        <section class="kpi-grid" aria-label="Chỉ số chính">
+            <article class="kpi-card accent">
+                <div class="kpi-head"><span>MLP Test Accuracy</span><span class="kpi-icon">MLP</span></div>
+                <strong>{{ "%.2f"|format(mlp_accuracy) }}<small>%</small></strong>
+                <p>Tập Test — {{ summary.split.test if summary.split else "" }} mẫu</p>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-head"><span>MLP Macro-F1</span><span class="kpi-icon neutral">F1</span></div>
+                <strong>{{ "%.4f"|format(mlp_f1) }}</strong>
+                <p>Trung bình 10 lớp</p>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-head"><span>Logistic Accuracy</span><span class="kpi-icon teal">LR</span></div>
+                <strong>{{ "%.2f"|format(logistic_accuracy) }}<small>%</small></strong>
+                <p>Mô hình so sánh</p>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-head"><span>Tổng số mẫu</span><span class="kpi-icon neutral">DS</span></div>
+                <strong>{{ summary.total_samples }}</strong>
+                <p>{{ summary.dataset }}</p>
+            </article>
+        </section>
+
+        <section class="content-grid">
+            <article class="card project-card" id="dataset-section">
+                <div class="card-header">
+                    <div><span class="section-kicker">Project</span><h2>Giới thiệu đề tài</h2></div>
+                </div>
+                <p class="lead">Xây dựng mạng nơ-ron đa lớp để nhận dạng chữ số viết tay.</p>
+                <dl class="data-list">
+                    <div><dt>Bộ dữ liệu</dt><dd>{{ summary.dataset }}</dd></div>
+                    <div><dt>Kích thước ảnh</dt><dd>{{ summary.image_size }} pixels</dd></div>
+                    <div><dt>Đặc trưng đầu vào</dt><dd>{{ summary.input_features }}</dd></div>
+                    <div><dt>Số lớp</dt><dd>{{ summary.num_classes }}</dd></div>
+                </dl>
+            </article>
+
+            <article class="card architecture-card" id="model-section">
+                <div class="card-header">
+                    <div><span class="section-kicker">Architecture</span><h2>Kiến trúc MLP</h2></div>
+                    <span class="pill">Feed-forward</span>
+                </div>
+                <div class="architecture" aria-label="Kiến trúc {{ mlp.architecture | join(' → ') }}">
+                    {% for number in mlp.architecture %}
+                    <div class="layer">
+                        <strong>{{ number }}</strong>
+                        <span>{% if loop.first %}Input{% elif loop.last %}Output{% else %}Hidden{% endif %}</span>
+                    </div>
+                    {% if not loop.last %}<div class="arrow" aria-hidden="true">→</div>{% endif %}
+                    {% endfor %}
+                </div>
+                <div class="config-grid">
+                    <div><span>Activation</span><strong>{{ mlp.activation }}</strong></div>
+                    <div><span>Optimizer</span><strong>{{ mlp.optimizer }}</strong></div>
+                    <div><span>Learning rate</span><strong>{{ mlp.learning_rate }}</strong></div>
+                    <div><span>Batch size</span><strong>{{ mlp.batch_size }}</strong></div>
+                    <div><span>Best epoch</span><strong>{{ mlp.best_epoch }}</strong></div>
+                </div>
+            </article>
+
+            <article class="card comparison-card" id="comparison-section">
+                <div class="card-header">
+                    <div><span class="section-kicker">Test set</span><h2>So sánh mô hình</h2></div>
+                </div>
+                <div class="comparison-row">
+                    <div class="model-line"><span><b>MLP</b> Test Accuracy</span><strong>{{ "%.2f"|format(mlp_accuracy) }}%</strong></div>
+                    <div class="progress-track"><div class="progress mlp" style="width: {{ mlp_accuracy }}%"></div></div>
+                </div>
+                <div class="comparison-row">
+                    <div class="model-line"><span><b>Logistic Regression</b> Test Accuracy</span><strong>{{ "%.2f"|format(logistic_accuracy) }}%</strong></div>
+                    <div class="progress-track"><div class="progress logistic" style="width: {{ logistic_accuracy }}%"></div></div>
+                </div>
+            </article>
+
+            <article class="card split-card">
+                <div class="card-header">
+                    <div><span class="section-kicker">Dataset</span><h2>Phân chia dữ liệu</h2></div>
+                </div>
+                <div class="split-list">
+                    <div><span>Training</span><strong>{{ summary.split.train }}</strong></div>
+                    <div><span>Validation</span><strong>{{ summary.split.validation }}</strong></div>
+                    <div><span>Testing</span><strong>{{ summary.split.test }}</strong></div>
+                </div>
+            </article>
+        </section>
+</template>
+<script>
+window.MLP_SUMMARY = {{ summary | tojson }};
+window.MLP_ANALYSIS = {{ analysis | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard-data.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

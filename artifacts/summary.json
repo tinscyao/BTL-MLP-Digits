@@ -1,0 +1,31 @@
+{
+    "project_name": "Handwritten Digit Recognition using MLP",
+    "dataset": "sklearn.datasets.load_digits",
+    "total_samples": 1797,
+    "image_size": "8x8",
+    "input_features": 64,
+    "num_classes": 10,
+    "split": {
+        "train": 1077,
+        "validation": 360,
+        "test": 360
+    },
+    "mlp": {
+        "architecture": [
+            64,
+            128,
+            10
+        ],
+        "activation": "ReLU",
+        "optimizer": "SGD",
+        "learning_rate": 0.1,
+        "batch_size": 32,
+        "best_epoch": 96,
+        "test_accuracy": 0.9611111111111111,
+        "test_macro_f1": 0.9607654673126911
+    },
+    "logistic_regression": {
+        "test_accuracy": 0.9555555555555556,
+        "test_macro_f1": 0.954621224275418
+    }
+}
