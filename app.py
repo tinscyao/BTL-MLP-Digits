@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 from PIL import Image, ImageOps
 from scipy import ndimage as nd
+from skimage.morphology import skeletonize
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
@@ -72,7 +73,7 @@ def _saved_confusion_matrix(filename):
 
 def _encode_test_image(image):
     # load_digits pixels are already grayscale values in the range 0–16.
-    grayscale = np.asarray(image * 16, dtype=np.uint8)
+    grayscale = np.clip(image * 255 / 16, 0, 255).astype(np.uint8)
     buffer = BytesIO()
     Image.fromarray(grayscale).save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
@@ -178,7 +179,11 @@ def _build_misclassified_data():
             "both_wrong_count": int(np.count_nonzero(~mlp_correct & ~logistic_correct)),
             "misclassified_count": len(examples)
         },
-        "examples": examples
+        "examples": examples,
+        "class_samples": [
+            _encode_test_image(digits.images[targets == label].mean(axis=0))
+            for label in range(10)
+        ]
     }
 
 
@@ -248,6 +253,240 @@ def to_load_digits(mask, stroke_target):
     return bitmap, counts
 
 
+def gray_features(image, include_trace=False):
+    """
+    Tiền xử lý ảnh chữ số cho MLP huấn luyện bằng sklearn load_digits.
+
+    Output:
+        features: numpy array (1, 64), giá trị [0, 16]
+        trace: danh sách ảnh trung gian nếu include_trace=True
+    """
+
+    import numpy as np
+    from PIL import Image, ImageOps
+
+    # ==========================================
+    # BƯỚC 1: ĐỌC ẢNH VÀ CHUYỂN GRAYSCALE
+    # ==========================================
+
+    image = ImageOps.exif_transpose(image).convert("L")
+    pixels = np.asarray(image, dtype=np.float32)
+
+    if pixels.size == 0:
+        raise ValueError("Ảnh rỗng hoặc không hợp lệ.")
+
+    trace = []
+
+    def record_stage(name, label, stage_image):
+        if include_trace:
+            trace.append({
+                "name": name,
+                "label": label,
+                "width": int(stage_image.width),
+                "height": int(stage_image.height),
+                "image": _encode_preprocessing_image(stage_image)
+            })
+
+    record_stage("grayscale", "Ảnh xám ban đầu", image)
+
+    # ==========================================
+    # BƯỚC 2: XÁC ĐỊNH NỀN VÀ ĐẢO MÀU
+    # ==========================================
+
+    corner_pixels = np.array([
+        pixels[0, 0],
+        pixels[0, -1],
+        pixels[-1, 0],
+        pixels[-1, -1]
+    ])
+
+    background_value = float(np.median(corner_pixels))
+    background_is_white = background_value > 127
+
+    # Chuẩn hóa quy ước:
+    # Nền đen = 0, nét chữ sáng = 255
+    if background_is_white:
+        ink_image = 255.0 - pixels
+    else:
+        ink_image = pixels.copy()
+
+    # ==========================================
+    # BƯỚC 3: TẠO MASK NÉT CHỮ
+    # ==========================================
+
+    threshold = max(
+        16.0,
+        float(np.percentile(ink_image, 90)) * 0.15
+    )
+
+    ink_mask = ink_image > threshold
+
+    # Loại nhiễu rất nhỏ bằng cách tìm vùng nét chính.
+    ys, xs = np.where(ink_mask)
+
+    if xs.size == 0:
+        raise ValueError("Không tìm thấy nét chữ số trong ảnh.")
+
+    # ==========================================
+    # BƯỚC 4: TÌM BOUNDING BOX
+    # ==========================================
+
+    left = int(xs.min())
+    right = int(xs.max())
+    top = int(ys.min())
+    bottom = int(ys.max())
+
+    # Thêm padding quanh nét chữ.
+    crop_padding = max(
+        2,
+        round(max(right - left + 1, bottom - top + 1) * 0.04)
+    )
+
+    left = max(0, left - crop_padding)
+    right = min(image.width - 1, right + crop_padding)
+    top = max(0, top - crop_padding)
+    bottom = min(image.height - 1, bottom + crop_padding)
+
+    cropped = Image.fromarray(
+        np.clip(ink_image, 0, 255).astype(np.uint8)
+    ).crop((left, top, right + 1, bottom + 1))
+
+    record_stage(
+        "cropped",
+        "Vùng chữ số sau khi crop",
+        cropped
+    )
+
+    # ==========================================
+    # BƯỚC 5: GIỮ TỶ LỆ VÀ ĐƯA VÀO CANVAS VUÔNG
+    # ==========================================
+
+    width, height = cropped.size
+    side = max(width, height)
+
+    # Dành khoảng 80% canvas cho chữ số.
+    target_side = 32
+    scale = target_side / side
+
+    new_width = max(1, round(width * scale))
+    new_height = max(1, round(height * scale))
+
+    resized = cropped.resize(
+        (new_width, new_height),
+        Image.Resampling.LANCZOS
+    )
+
+    canvas_size = 32
+
+    canvas = Image.new(
+        "L",
+        (canvas_size, canvas_size),
+        0
+    )
+
+    x_offset = (canvas_size - new_width) // 2
+    y_offset = (canvas_size - new_height) // 2
+
+    canvas.paste(resized, (x_offset, y_offset))
+
+    record_stage(
+        "centered",
+        "Chữ số giữ tỷ lệ và căn giữa",
+        canvas
+    )
+
+    # ==========================================
+    # BƯỚC 6: RESIZE VỀ 8x8
+    # ==========================================
+
+    final_image = canvas.resize(
+        (8, 8),
+        Image.Resampling.LANCZOS
+    )
+
+    record_stage(
+        "resized",
+        "Ảnh sau resize 8x8",
+        final_image
+    )
+
+    # ==========================================
+    # BƯỚC 7: CHUẨN HÓA PIXEL [0, 16]
+    # ==========================================
+
+    final_pixels = np.asarray(
+        final_image,
+        dtype=np.float32
+    )
+
+    normalized = np.clip(
+        final_pixels / 255.0 * 16.0,
+        0,
+        16
+    )
+
+    processed_image = Image.fromarray(
+        np.rint(normalized / 16.0 * 255.0).astype(np.uint8)
+    )
+
+    record_stage(
+        "processed",
+        "Ảnh sau chuẩn hóa",
+        processed_image
+    )
+
+    # ==========================================
+    # BƯỚC 8: FLATTEN THÀNH 64 ĐẶC TRƯNG
+    # ==========================================
+
+    features = normalized.reshape(1, 64).astype(np.float32)
+
+    print("========== PREPROCESSING ==========")
+    print("Ảnh ban đầu:", image.size)
+    print("Nền trắng:", background_is_white)
+    print("Bounding box:", left, top, right, bottom)
+    print("Kích thước cuối:", final_image.size)
+    print("Input shape:", features.shape)
+    print("Pixel min:", float(features.min()))
+    print("Pixel max:", float(features.max()))
+    print("Ma trận 8x8:")
+    print(features.reshape(8, 8))
+
+    if include_trace:
+        return features, trace
+
+    return features
+
+
+def is_block_image(image):
+    """True nếu ảnh đã là lưới 8x8 của load_digits (kể cả đã phóng to)."""
+    gray = image.convert("L")
+    blocks = gray.resize((8, 8), Image.Resampling.BOX).resize(gray.size, Image.Resampling.NEAREST)
+    diff = np.abs(np.asarray(gray, float) - np.asarray(blocks, float))
+    # Đếm số pixel lệch: ảnh nét mảnh có sai số trung bình nhỏ nhưng không phải ảnh ô vuông.
+    return (diff > 30).mean() < 0.001
+
+
+def to_digit_features(mask, width=3):
+    """Cắt chữ số, đưa mọi nét về cùng độ dày rồi đếm thành lưới 8x8 (0..16).
+
+    """
+    ys, xs = np.where(mask)
+    crop = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    height, wide = crop.shape
+    target = 128 - width * 4
+    scale = target / max(height, wide)
+    new_h, new_w = max(1, round(height * scale)), max(1, round(wide * scale))
+    resized = Image.fromarray((crop * 255).astype(np.uint8)).resize((new_w, new_h), Image.Resampling.BILINEAR)
+    skeleton = skeletonize(np.pad(np.asarray(resized) > 90, 2))[2:-2, 2:-2]
+    canvas = np.zeros((128, 128), bool)
+    top, left = (128 - new_h) // 2, (128 - new_w) // 2
+    canvas[top:top + new_h, left:left + new_w] = skeleton
+    bitmap = nd.distance_transform_edt(~canvas) <= width * 2
+    counts = bitmap.reshape(8, 16, 8, 16).mean(axis=(1, 3)) * 16
+    return bitmap, counts.astype(np.float32)
+
+
 def preprocess_digit_image(image, include_trace=False):
     """Ảnh bất kỳ -> 64 đặc trưng [0, 16] theo cách tạo của load_digits."""
     image = ImageOps.exif_transpose(image)
@@ -257,10 +496,8 @@ def preprocess_digit_image(image, include_trace=False):
     image = image.convert("L")
 
     # Ảnh đã ở dạng 8x8 của load_digits (kể cả đã phóng to): dùng trực tiếp.
-    small = image.resize((8, 8), Image.Resampling.BOX)
-    blocks = small.resize(image.size, Image.Resampling.NEAREST)
-    error = np.abs(np.asarray(image, float) - np.asarray(blocks, float))
-    if error.mean() < 3:
+    if is_block_image(image):
+        small = image.resize((8, 8), Image.Resampling.BOX)
         counts = np.asarray(small, dtype=np.float32)
         if np.median(counts[:, [0, -1]]) > 127:     # nền trắng -> đảo màu
             counts = 255 - counts
@@ -270,8 +507,16 @@ def preprocess_digit_image(image, include_trace=False):
         bitmap = 255 - bitmap if np.median(bitmap) > 127 else bitmap
         bitmap = bitmap > 127
     else:
+        # Lấy trung bình 4 cách tiền xử lý để bớt phụ thuộc vào độ đậm của nét.
         mask = binarize_digit(image)
-        bitmap, counts = to_load_digits(mask, stroke_target=5)
+        bitmap, thick = to_load_digits(mask, stroke_target=5)
+        variants = [thick, to_digit_features(mask, 3)[1], to_digit_features(mask, 4)[1]]
+        try:
+            variants.append(gray_features(image).reshape(8, 8))
+        except ValueError:
+            pass
+        counts = np.mean(variants, axis=0).astype(np.float32)
+
     features = counts.reshape(1, 64)
 
     print("Ma trận 8x8 đưa vào mô hình:")
@@ -286,8 +531,8 @@ def preprocess_digit_image(image, include_trace=False):
     stages = [
         ("grayscale", "Ảnh xám ban đầu", image),
         ("cropped", "Nét chữ sau khi bỏ nền", as_image(mask * 255)),
-        ("centered", "Bitmap 32x32 căn giữa", as_image(bitmap * 255)),
-        ("resized", "Đếm điểm mực theo ô 4x4 (8x8)", as_image(counts * 255 / 16)),
+        ("centered", "Nét chữ sau khi làm đậm", as_image(bitmap * 255)),
+        ("resized", "Trung bình các cách tiền xử lý (8x8)", as_image(counts * 255 / 16)),
         ("processed", "Ảnh đưa vào mô hình", as_image(counts * 255 / 16)),
     ]
     trace = [{
