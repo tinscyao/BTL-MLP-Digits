@@ -1,4 +1,3 @@
-
 from flask import Flask, jsonify, render_template, request
 from pathlib import Path
 import base64
@@ -14,6 +13,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from PIL import Image, ImageOps
+from scipy import ndimage as nd
 from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
@@ -190,61 +190,114 @@ def get_misclassified_data():
     return runtime_cache["misclassified"]
 
 
+
+
+def binarize_digit(gray):
+    """Ảnh xám (PIL) -> mặt nạ True/False của nét chữ, đã bỏ nền, khung, dòng kẻ, nhiễu."""
+    g = gray.copy()
+    g.thumbnail((400, 400), Image.Resampling.LANCZOS)
+    a = np.asarray(g, dtype=np.float32)
+    if np.median(a) < 127:                      # nền tối -> đảo màu
+        a = 255 - a
+    if np.percentile(a, 60) > 235:              # nền trắng sạch: không cần khử nền
+        background = np.full_like(a, 255)
+    else:                                       # ảnh chụp giấy: ước lượng nền
+        k = max(15, max(a.shape) // 6) | 1
+        background = nd.uniform_filter(
+            nd.grey_closing(a, size=(k // 2, k // 2)), k
+        )
+    ink = np.clip(background - nd.gaussian_filter(a, 0.8), 0, 255)   # khử bóng, nếp giấy
+
+    # Ngưỡng Otsu
+    hist = np.bincount(ink.astype(np.uint8).ravel(), minlength=256).astype(float)
+    w = hist.cumsum(); m = (hist * np.arange(256)).cumsum()
+    between = (m[-1] * w - m * w[-1]) ** 2 / (w * (w[-1] - w) + 1e-9)
+    mask = ink > max(20, int(between.argmax()))
+
+    labels, n = nd.label(mask, structure=np.ones((3, 3)))
+    h, width = mask.shape
+    scores = {}
+    for i, (ys, xs) in enumerate(nd.find_objects(labels), start=1):
+        ch, cw = ys.stop - ys.start, xs.stop - xs.start
+        thin_line = (cw > 0.6 * width and ch < 0.08 * h) or (ch > 0.6 * h and cw < 0.08 * width)
+        frame = cw > 0.9 * width or ch > 0.9 * h
+        edge = ys.start <= 1 or xs.start <= 1 or ys.stop >= h - 1 or xs.stop >= width - 1
+        if not (thin_line or (frame and edge)):
+            part = labels[ys, xs] == i
+            scores[i] = ink[ys, xs][part].sum() * (0.2 if edge else 1.0)
+    if not scores:
+        raise ValueError("Không tìm thấy nét chữ số trong ảnh.")
+    best = max(scores.values())
+    return np.isin(labels, [i for i, s in scores.items() if s >= 0.12 * best])
+
+
+def to_load_digits(mask, stroke_target):
+    """Mô phỏng load_digits: bitmap 32x32 -> đếm điểm mực trong từng ô 4x4 (0..16)."""
+    ys, xs = np.where(mask)
+    crop = Image.fromarray((mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
+    scale = 32 / max(crop.size)
+    size = (max(1, round(crop.width * scale)), max(1, round(crop.height * scale)))
+    canvas = Image.new("L", (32, 32), 0)
+    canvas.paste(crop.resize(size, Image.Resampling.BOX), ((32 - size[0]) // 2, (32 - size[1]) // 2))
+    bitmap = np.asarray(canvas) > 64
+    for _ in range(3):                           # làm đậm nét mảnh
+        if 4 * nd.distance_transform_edt(bitmap)[bitmap].mean() - 2 >= stroke_target:
+            break
+        bitmap = nd.binary_dilation(bitmap)
+    counts = bitmap.reshape(8, 4, 8, 4).sum(axis=(1, 3)).astype(np.float32)
+    return bitmap, counts
+
+
 def preprocess_digit_image(image, include_trace=False):
-    image = ImageOps.exif_transpose(image).convert("L")
-    pixels = np.asarray(image, dtype=np.float32)
-    trace = []
+    """Ảnh bất kỳ -> 64 đặc trưng [0, 16] theo cách tạo của load_digits."""
+    image = ImageOps.exif_transpose(image)
+    if "A" in image.getbands() or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        image = Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba)
+    image = image.convert("L")
 
-    def record_stage(name, label, stage_image):
-        if include_trace:
-            trace.append({
-                "name": name,
-                "label": label,
-                "width": int(stage_image.width),
-                "height": int(stage_image.height),
-                "image": _encode_preprocessing_image(stage_image)
-            })
+    # Ảnh đã ở dạng 8x8 của load_digits (kể cả đã phóng to): dùng trực tiếp.
+    small = image.resize((8, 8), Image.Resampling.BOX)
+    blocks = small.resize(image.size, Image.Resampling.NEAREST)
+    error = np.abs(np.asarray(image, float) - np.asarray(blocks, float))
+    if error.mean() < 3:
+        counts = np.asarray(small, dtype=np.float32)
+        if np.median(counts[:, [0, -1]]) > 127:     # nền trắng -> đảo màu
+            counts = 255 - counts
+        counts = counts * 16 / 255
+        mask = np.asarray(image) < 128 if np.median(image) > 127 else np.asarray(image) > 127
+        bitmap = np.asarray(image.resize((32, 32)))
+        bitmap = 255 - bitmap if np.median(bitmap) > 127 else bitmap
+        bitmap = bitmap > 127
+    else:
+        mask = binarize_digit(image)
+        bitmap, counts = to_load_digits(mask, stroke_target=5)
+    features = counts.reshape(1, 64)
 
-    record_stage("grayscale", "Ảnh xám sau khi đọc", image)
+    print("Ma trận 8x8 đưa vào mô hình:")
+    print(counts.astype(int))
 
-    if pixels.size == 0:
-        raise ValueError("Ảnh rỗng hoặc không hợp lệ.")
+    if not include_trace:
+        return features
 
-    threshold = max(16.0, float(pixels.mean()) * 0.35)
-    ink_mask = pixels < threshold if pixels.mean() > 127 else pixels > threshold
+    def as_image(array):
+        return Image.fromarray(array.astype(np.uint8))
 
-    ys, xs = np.where(ink_mask)
-    if xs.size and ys.size:
-        left, right = xs.min(), xs.max()
-        top, bottom = ys.min(), ys.max()
-        margin = 2
-        left = max(0, left - margin)
-        top = max(0, top - margin)
-        right = min(image.width - 1, right + margin)
-        bottom = min(image.height - 1, bottom + margin)
-        image = image.crop((left, top, right + 1, bottom + 1))
-        pixels = np.asarray(image, dtype=np.float32)
-    record_stage("cropped", "Vùng chữ số đã crop", image)
-
-    side = max(image.width, image.height)
-    canvas = Image.new("L", (side, side), 255 if pixels.mean() > 127 else 0)
-    canvas.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
-    record_stage("centered", "Chữ số căn giữa trên canvas vuông", canvas)
-    canvas = canvas.resize((8, 8), Image.Resampling.BILINEAR)
-    record_stage("resized", "Ảnh sau resize 8×8, trước đảo màu", canvas)
-    pixels = np.asarray(canvas, dtype=np.float32)
-
-    if pixels.mean() > 127:
-        pixels = 255.0 - pixels
-
-    pixels = np.clip(pixels, 0, 255)
-    normalized = pixels / 255.0 * 16.0
-    processed_image = Image.fromarray(np.rint(normalized / 16.0 * 255.0).astype(np.uint8), mode="L")
-    record_stage("processed", "Ảnh 8×8 sau đảo màu và chuẩn hóa", processed_image)
-    features = normalized.reshape(1, 64)
-    if include_trace:
-        return features, trace
-    return features
+    stages = [
+        ("grayscale", "Ảnh xám ban đầu", image),
+        ("cropped", "Nét chữ sau khi bỏ nền", as_image(mask * 255)),
+        ("centered", "Bitmap 32x32 căn giữa", as_image(bitmap * 255)),
+        ("resized", "Đếm điểm mực theo ô 4x4 (8x8)", as_image(counts * 255 / 16)),
+        ("processed", "Ảnh đưa vào mô hình", as_image(counts * 255 / 16)),
+    ]
+    trace = [{
+        "name": name,
+        "label": label,
+        "width": int(stage.width),
+        "height": int(stage.height),
+        "image": _encode_preprocessing_image(stage)
+    } for name, label, stage in stages]
+    return features, trace
 
 
 def load_summary():
@@ -353,7 +406,7 @@ def predict_digit():
         original_format = image.format or extension.upper()
         original_filename = Path(uploaded.filename).name
         features, preprocessing_steps = preprocess_digit_image(image, include_trace=True)
-        tensor = torch.from_numpy(features).float()
+        tensor = torch.from_numpy(features / 16.0).float()
 
         model = get_mlp_model()
         with torch.no_grad():
