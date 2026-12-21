@@ -6,7 +6,7 @@
     "input_features": 64,
     "num_classes": 10,
     "split": {
-        "train": 6462,
+        "train": 1077,
         "validation": 360,
         "test": 360
     },
@@ -20,12 +20,12 @@
         "optimizer": "SGD",
         "learning_rate": 0.1,
         "batch_size": 32,
-        "best_epoch": 34,
+        "best_epoch": 96,
         "test_accuracy": 0.9611111111111111,
-        "test_macro_f1": 0.9610692891312451
+        "test_macro_f1": 0.9607654673126911
     },
     "logistic_regression": {
-        "test_accuracy": 0.9527777777777777,
-        "test_macro_f1": 0.9515776169195467
+        "test_accuracy": 0.9555555555555556,
+        "test_macro_f1": 0.954621224275418
     }
 }
